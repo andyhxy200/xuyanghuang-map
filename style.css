@@ -66,6 +66,72 @@ body {
   font-weight: 500;
 }
 
+/* Left-side detail overlay for city image */
+#detail-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: 380px; /* will be updated via JS to match info-panel width */
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  z-index: 950; /* below the info panel (1001) and UI controls (~1000), above the map */
+  transition: transform 0.3s ease, opacity 0.25s ease;
+  opacity: 1;
+  transform: translate3d(-100%, 0, 0);
+  will-change: transform;
+  transform-style: preserve-3d;
+}
+
+#detail-overlay.hidden {
+  display: none;
+  opacity: 0;
+}
+
+/* Overlay enter state: slide in from left */
+#detail-overlay.open {
+  transform: translate3d(0, 0, 0);
+}
+
+/* Image element inside overlay for crisp rendering */
+#detail-overlay img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: auto; /* prefer quality for photos */
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
+}
+
+#overlay-back {
+  position: absolute;
+  top: 20px;
+  left: 20px;
+  z-index: 1002;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(255,255,255,0.9);
+  color: #1f2937;
+  text-decoration: none;
+  border-radius: 12px;
+  font-weight: 600;
+  font-size: 14px;
+  border: 1px solid rgba(0,0,0,0.08);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+}
+
+#overlay-back:hover {
+  background: rgba(255,255,255,1);
+}
+
 /* Weighted FDI container styling */
 .fdi-container {
   margin-top: 20px;
@@ -219,6 +285,8 @@ body {
     width: 100% !important;
     padding: 20px 16px 40px 16px !important;
   }
+  /* When panel takes full width, hide the left image overlay */
+  #detail-overlay { display: none !important; }
   
   #map.shifted {
     width: 100vw !important;
@@ -249,6 +317,10 @@ body {
     padding: 16px 8px !important;
   }
 }
+
+/* Hide legend and zoom controls when panel is open */
+body.panel-open #legend { display: none !important; }
+body.panel-open .leaflet-control-zoom { display: none !important; }
 
 @media (max-width: 480px) {
   /* Extra small screens */

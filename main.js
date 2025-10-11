@@ -16,8 +16,113 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 // Global variable to store current cities data
 var currentCities = [];
 
+function updateOverlayBounds() {
+  var infoPanel = document.getElementById('info-panel');
+  var overlay = document.getElementById('detail-overlay');
+  if (!infoPanel || !overlay) return;
+  if (infoPanel.classList.contains('hidden') || overlay.classList.contains('hidden')) return;
+  var panelWidth = infoPanel.getBoundingClientRect().width;
+  // Avoid subpixel blur by rounding to integer px
+  overlay.style.right = Math.round(panelWidth) + 'px';
+}
+
+function setOverlayImageForCity(cityName, onReady) {
+  var overlay = document.getElementById('detail-overlay');
+  var imgEl = document.getElementById('overlay-img');
+  if (!overlay) return;
+  var name = (cityName || '').toString();
+  var specialMap = {
+    'cape town': 'cape.jpg',
+    'rio de janeiro': 'rio.jpg',
+    'buenos aires': 'buenos-aires.jpg'
+  };
+  var lower = name.toLowerCase();
+  if (specialMap[lower]) {
+    var mapped = 'img/' + specialMap[lower];
+    var img0 = new Image();
+    img0.onload = function(){
+      if (imgEl) {
+        imgEl.removeAttribute('srcset');
+        imgEl.src = mapped;
+      }
+      overlay.classList.remove('hidden');
+      updateOverlayBounds();
+      if (typeof onReady === 'function') onReady();
+    };
+    img0.onerror = function(){
+      // Fall back to normal candidates if mapped image missing
+      setOverlayImageForCity('__nomap__' + name, onReady); // mark to skip infinite loop
+    };
+    img0.src = mapped;
+    return;
+  }
+  var dpr = (window.devicePixelRatio || 1);
+  function addAll(base) {
+    return [base + '.jpg', base + '.png', base + '.jpeg'];
+  }
+  var bases = [
+    'img/' + name,
+    'img/' + name.toLowerCase(),
+    'img/' + name.toLowerCase().replace(/\s+/g,'-'),
+    'img/' + name.toLowerCase().replace(/\s+/g,'_')
+  ];
+  var candidates = [];
+  // Prefer @2x when DPR >= 1.5
+  if (dpr >= 1.5) {
+    bases.forEach(b => {
+      candidates = candidates.concat(addAll(b + '@2x'));
+      candidates = candidates.concat(addAll(b + '-2x'));
+    });
+  }
+  bases.forEach(b => { candidates = candidates.concat(addAll(b)); });
+
+  var idx = 0;
+  function tryNext() {
+    if (idx >= candidates.length) {
+      // Fallback to default background image
+      var fallback = 'bg.jpg';
+      var imgf = new Image();
+      imgf.onload = function(){
+        overlay.style.backgroundImage = 'url(' + fallback + ')';
+        overlay.classList.remove('hidden');
+        updateOverlayBounds();
+        if (typeof onReady === 'function') onReady();
+      };
+      imgf.onerror = function(){
+        overlay.classList.add('hidden');
+        overlay.style.backgroundImage = '';
+      };
+      imgf.src = fallback;
+      return;
+    }
+    var url = candidates[idx++];
+    var img = new Image();
+    img.onload = function() {
+      if (imgEl) {
+        // If we loaded a @2x variant, also set srcset for future layout stability
+        if (/(@2x|-2x)\.(jpg|jpeg|png)$/i.test(url)) {
+          var base1x = url.replace(/(@2x|-2x)(\.(jpg|jpeg|png))$/i, '$2');
+          imgEl.srcset = base1x + ' 1x, ' + url + ' 2x';
+          imgEl.src = base1x;
+        } else {
+          imgEl.removeAttribute('srcset');
+          imgEl.src = url;
+        }
+      }
+      overlay.classList.remove('hidden');
+      updateOverlayBounds();
+      if (typeof onReady === 'function') onReady();
+    };
+    img.onerror = tryNext;
+    img.src = url;
+  }
+  tryNext();
+}
+
 function showInfoPanel(city) {
   var infoPanel = document.getElementById('info-panel');
+  var overlay = document.getElementById('detail-overlay');
+  var backBtn = document.getElementById('overlay-back');
   var html = '<h2>' + city.name + '</h2><table>';
   
   // Display all city data except excluded fields, ignore null/undefined/NaN values
@@ -50,12 +155,48 @@ function showInfoPanel(city) {
 
   infoPanel.innerHTML = html;
   infoPanel.classList.remove('hidden');
+  // Mark body state to hide legend and zoom controls
+  document.body.classList.add('panel-open');
+
+  // Show left-side image overlay and set image with fallbacks
+  // Prepare overlay and animate only after image is ready & visible
+  overlay.classList.remove('open');
+  setOverlayImageForCity(city.name, function(){
+    requestAnimationFrame(function(){
+      updateOverlayBounds();
+      // Force reflow to ensure transition occurs
+      void overlay.offsetWidth;
+      overlay.classList.add('open');
+    });
+  });
+
+  if (backBtn && !backBtn._bound) {
+    backBtn.addEventListener('click', function() {
+      hideInfoPanel();
+    });
+    backBtn._bound = true;
+  }
 }
 
 function hideInfoPanel() {
   var infoPanel = document.getElementById('info-panel');
+  var overlay = document.getElementById('detail-overlay');
   infoPanel.classList.add('hidden');
+  if (overlay) {
+    overlay.classList.remove('open');
+    // Wait for transition to finish before hiding
+    var onEnd = function(e){
+      if (e && e.propertyName !== 'transform') return;
+      overlay.classList.add('hidden');
+      overlay.removeEventListener('transitionend', onEnd);
+    };
+    overlay.addEventListener('transitionend', onEnd);
+  }
+  document.body.classList.remove('panel-open');
 }
+
+// Keep overlay sized correctly on window resize when visible
+window.addEventListener('resize', updateOverlayBounds);
 
 // Function to load and display cities data
 function loadCitiesData(cities) {
