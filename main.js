@@ -82,14 +82,17 @@ function setOverlayImageForCity(cityName, onReady) {
       var fallback = 'bg.jpg';
       var imgf = new Image();
       imgf.onload = function(){
-        overlay.style.backgroundImage = 'url(' + fallback + ')';
-        overlay.classList.remove('hidden');
-        updateOverlayBounds();
+        if (imgEl) {
+          imgEl.removeAttribute('srcset');
+          imgEl.src = fallback;
+        }
         if (typeof onReady === 'function') onReady();
       };
       imgf.onerror = function(){
-        overlay.classList.add('hidden');
-        overlay.style.backgroundImage = '';
+        if (imgEl) {
+          imgEl.removeAttribute('srcset');
+          imgEl.src = '';
+        }
       };
       imgf.src = fallback;
       return;

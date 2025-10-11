@@ -101,7 +101,7 @@ body {
   left: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: fill; /* 不裁切：拉伸/填充整个区域 */
   image-rendering: auto; /* prefer quality for photos */
   -webkit-backface-visibility: hidden;
   backface-visibility: hidden;
