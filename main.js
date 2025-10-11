@@ -15,6 +15,7 @@ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
 
 // Global variable to store current cities data
 var currentCities = [];
+var isOpening = false;
 
 function updateOverlayBounds() {
   var infoPanel = document.getElementById('info-panel');
@@ -45,8 +46,6 @@ function setOverlayImageForCity(cityName, onReady) {
         imgEl.removeAttribute('srcset');
         imgEl.src = mapped;
       }
-      overlay.classList.remove('hidden');
-      updateOverlayBounds();
       if (typeof onReady === 'function') onReady();
     };
     img0.onerror = function(){
@@ -109,8 +108,6 @@ function setOverlayImageForCity(cityName, onReady) {
           imgEl.src = url;
         }
       }
-      overlay.classList.remove('hidden');
-      updateOverlayBounds();
       if (typeof onReady === 'function') onReady();
     };
     img.onerror = tryNext;
@@ -122,7 +119,26 @@ function setOverlayImageForCity(cityName, onReady) {
 function showInfoPanel(city) {
   var infoPanel = document.getElementById('info-panel');
   var overlay = document.getElementById('detail-overlay');
+  // 为避免之前绑定的捕获阶段 stopPropagation 导致按钮失效，替换 overlay 节点清空旧监听
+  if (overlay && !overlay._sanitized) {
+    var newOverlay = overlay.cloneNode(true);
+    overlay.parentNode.replaceChild(newOverlay, overlay);
+    overlay = newOverlay;
+    overlay._sanitized = true;
+  }
+  // 绑定冒泡阶段的 stopPropagation，防止点击事件冒泡到地图
+  if (overlay && !overlay._stopBound) {
+    overlay.addEventListener('click', function(ev){ ev.stopPropagation(); }, false);
+    overlay._stopBound = true;
+  }
   var backBtn = document.getElementById('overlay-back');
+  if (backBtn && !backBtn._bound) {
+    backBtn.addEventListener('click', function(ev) {
+      ev.stopPropagation();
+      hideInfoPanel();
+    }, false);
+    backBtn._bound = true;
+  }
   var html = '<h2>' + city.name + '</h2><table>';
   
   // Display all city data except excluded fields, ignore null/undefined/NaN values
@@ -154,20 +170,26 @@ function showInfoPanel(city) {
   }
 
   infoPanel.innerHTML = html;
-  infoPanel.classList.remove('hidden');
-  // Mark body state to hide legend and zoom controls
-  document.body.classList.add('panel-open');
-
-  // Show left-side image overlay and set image with fallbacks
-  // Prepare overlay and animate only after image is ready & visible
-  overlay.classList.remove('open');
+  // 用户方案：先加载图片，显示 Loading，图片加载好后再同时启用左右动画
+  var loading = document.getElementById('loading-modal');
+  if (loading) loading.style.display = 'flex';
+  isOpening = true;
+  // 预加载图片
   setOverlayImageForCity(city.name, function(){
+    // 图片就绪后再一起打开
+    // 更新右侧内容
+    infoPanel.innerHTML = html;
+    // 同时显示 overlay 与 panel 并执行动画
+    document.body.classList.add('panel-open');
+    overlay.classList.remove('hidden');
+    infoPanel.classList.remove('hidden');
     requestAnimationFrame(function(){
       updateOverlayBounds();
-      // Force reflow to ensure transition occurs
       void overlay.offsetWidth;
       overlay.classList.add('open');
     });
+    if (loading) loading.style.display = 'none';
+    isOpening = false;
   });
 
   if (backBtn && !backBtn._bound) {
@@ -184,13 +206,38 @@ function hideInfoPanel() {
   infoPanel.classList.add('hidden');
   if (overlay) {
     overlay.classList.remove('open');
-    // Wait for transition to finish before hiding
+    overlay.classList.add('closing');
+    // Wait for transition to finish before hiding (only when closing)
+    var onEnd = function(e){
+      if (e && e.propertyName !== 'transform') return;
+      if (!overlay.classList.contains('closing')) return; // ignore opening transition ends
+      overlay.classList.add('hidden');
+      overlay.classList.remove('closing');
+    };
+    // Use once to avoid stale handlers; older browsers ignore third param options
+    try { overlay.addEventListener('transitionend', onEnd, { once: true }); }
+    catch(_) { overlay.addEventListener('transitionend', function handler(e){ onEnd(e); overlay.removeEventListener('transitionend', handler); }); }
+    // Fallback in case transitionend doesn't fire (e.g., display none due to media query)
+    setTimeout(function(){
+      if (overlay && overlay.classList.contains('closing')) {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('closing');
+      }
+    }, 400);
+  }
+  infoPanel.classList.add('hidden');
+  if (overlay) {
+    overlay.classList.remove('open');
+    // 简化隐藏：让动画结束后立即隐藏（无额外状态）
     var onEnd = function(e){
       if (e && e.propertyName !== 'transform') return;
       overlay.classList.add('hidden');
       overlay.removeEventListener('transitionend', onEnd);
     };
     overlay.addEventListener('transitionend', onEnd);
+    setTimeout(function(){ // 兜底
+      if (!overlay.classList.contains('open')) overlay.classList.add('hidden');
+    }, 400);
   }
   document.body.classList.remove('panel-open');
 }
@@ -232,9 +279,7 @@ function loadCitiesData(cities) {
     // Add markers to map with custom styling
     var marker = L.marker([city.lat, city.lng]).addTo(map);
     marker.getElement().classList.add(markerClass);
-    marker.on('click', function() {
-      showInfoPanel(city);
-    });
+    marker.on('click', function() { showInfoPanel(city); });
   });
 }
 
