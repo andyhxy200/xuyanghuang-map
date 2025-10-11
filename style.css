@@ -145,31 +145,45 @@ body {
 
 #overlay-back {
   position: absolute;
-  top: 20px;
-  left: 20px;
+  top: 50%;
+  left: 16px;
+  transform: translateY(-50%);
   z-index: 1002;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
+  justify-content: center;
+  gap: 0;
+  width: 48px;
+  height: 144px; /* 高度为原来的三倍 */
+  padding: 0;
   background: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.12));
   color: rgba(255,255,255,0.95);
   text-decoration: none;
-  border-radius: 12px;
-  font-weight: 600;
-  font-size: 14px;
+  border-radius: 12px; /* 方形，略带圆角 */
+  font-weight: 700;
+  font-size: 24px;
   border: 1px solid rgba(255,255,255,0.35);
   box-shadow: 0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.5);
   cursor: pointer;
   backdrop-filter: blur(10px) saturate(140%);
   -webkit-backdrop-filter: blur(10px) saturate(140%);
   text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+  transition: width 0.35s ease, height 0.35s ease, box-shadow 0.25s ease, background 0.25s ease;
 }
 
 #overlay-back:hover {
   background: linear-gradient(135deg, rgba(255,255,255,0.32), rgba(255,255,255,0.18));
-  transform: translateY(-1px);
   box-shadow: 0 12px 28px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.6);
+  height: calc(100vh - 32px);  /* 悬浮时上下各留 16px 空隙 */
+  width: 96px;   /* 悬浮时宽度加倍 */
+}
+
+/* 扁长双箭头图标尺寸（更扁更长的 << 形状） */
+#overlay-back .chevrons {
+  width: 28px;
+  height: 12px;
+  opacity: 0.95;
+  filter: drop-shadow(0 1px 1px rgba(0,0,0,0.25));
 }
 
 #overlay-back:focus-visible {
