@@ -31,7 +31,7 @@
 
     .container {
       text-align: center;
-      max-width: 1020px;
+      max-width: 1400px;
       padding: 60px 40px;
       border-radius: 24px;
       backdrop-filter: blur(10px);
@@ -41,7 +41,7 @@
     }
 
     h1 {
-      font-size: 3.5rem;
+      font-size: 4.5rem;
       margin-bottom: 20px;
       font-weight: 700;
       text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
@@ -49,6 +49,7 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
+      white-space: nowrap; /* keep title on one line on desktop */
     }
 
     .subtitle {
@@ -77,12 +78,11 @@
     }
 
     .nav-buttons {
-      position: absolute;
-      bottom: 20px;
-      left: 50%;
-      transform: translateX(-50%);
+      /* place below title in normal flow */
+      margin-top: 40px;
       display: flex;
-      gap: 24px;
+      flex-direction: column;
+      gap: 14px;
       align-items: center;
       justify-content: center;
     }
@@ -225,6 +225,29 @@
       filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.2));
     }
 
+    /* PDF link under Explore Map - plain text with up-right arrow */
+    .pdf-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0;
+      font-size: 16px;
+      font-weight: 600;
+      color: rgba(255, 255, 255, 0.9);
+      text-decoration: none;
+      white-space: nowrap; /* single line */
+      transition: color 0.2s ease;
+    }
+    .pdf-link:hover {
+      color: #ffffff;
+      text-decoration: underline;
+    }
+    .pdf-link .icon {
+      width: 16px;
+      height: 16px;
+      opacity: 0.95;
+    }
+
 
     .enter-btn:active {
       transform: translateY(-1px);
@@ -288,7 +311,8 @@
       }
 
       h1 {
-        font-size: 2.5rem;
+        font-size: 3rem;
+        white-space: normal; /* allow wrap on small screens */
       }
 
       .subtitle {
@@ -323,12 +347,10 @@
       }
 
       .nav-buttons {
-        bottom: 30px;
-        gap: 16px;
-        flex-direction: row;
+        margin-top: 26px;
+        gap: 10px;
+        flex-direction: column;
         width: auto;
-        left: 50%;
-        transform: translateX(-50%);
       }
 
       .nav-btn {
@@ -388,14 +410,18 @@
 
   <div class="container">
     <h1>Football Development Index</h1>
-    <p class="subtitle">
-        The Football Development Index (FDI) is a weighted composite score on a scale from 0 to 100 that quantitatively reflects the overall level of football development in a city, with higher values indicating stronger infrastructure, participation, and industry maturity.
-    </p>
     
     <!-- Center navigation button -->
     <div class="nav-buttons">
       <a href="map.html" class="nav-btn">
         Explore Map
+      </a>
+      <a class="pdf-link" href="src/How-the-Index-Works.pdf" target="_blank" rel="noopener noreferrer">
+        How does the index work
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 17L17 7"/>
+          <path d="M9 7h8v8"/>
+        </svg>
       </a>
     </div>
     
