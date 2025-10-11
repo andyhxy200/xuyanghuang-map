@@ -4,13 +4,15 @@ var southWest = L.latLng(-85, -180),
 
 var map = L.map('map', {
   maxBounds: bounds,
-  maxBoundsViscosity: 1.0
+  maxBoundsViscosity: 1.0,
+  worldCopyJump: true
 }).setView([20, 0], 3);
 
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+// Switch to Esri World Imagery (Satellite)
+L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
   maxZoom: 19,
-  attribution: '© OpenStreetMap contributors',
-  noWrap: true
+  attribution: '© Esri, Maxar, Earthstar Geographics, and the GIS User Community',
+  noWrap: false
 }).addTo(map);
 
 // Global variable to store current cities data
