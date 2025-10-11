@@ -152,20 +152,29 @@ body {
   align-items: center;
   gap: 8px;
   padding: 10px 14px;
-  background: rgba(255,255,255,0.9);
-  color: #1f2937;
+  background: linear-gradient(135deg, rgba(255,255,255,0.22), rgba(255,255,255,0.12));
+  color: rgba(255,255,255,0.95);
   text-decoration: none;
   border-radius: 12px;
   font-weight: 600;
   font-size: 14px;
-  border: 1px solid rgba(0,0,0,0.08);
-  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  border: 1px solid rgba(255,255,255,0.35);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.5);
   cursor: pointer;
-  backdrop-filter: blur(6px);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  text-shadow: 0 1px 2px rgba(0,0,0,0.4);
 }
 
 #overlay-back:hover {
-  background: rgba(255,255,255,1);
+  background: linear-gradient(135deg, rgba(255,255,255,0.32), rgba(255,255,255,0.18));
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(0,0,0,0.22), inset 0 1px 0 rgba(255,255,255,0.6);
+}
+
+#overlay-back:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(37,99,235,0.45), 0 8px 24px rgba(0,0,0,0.18), inset 0 1px 0 rgba(255,255,255,0.5);
 }
 
 /* Weighted FDI container styling */
