@@ -1,23 +1,118 @@
-var southWest = L.latLng(-85, -180),
-    northEast = L.latLng(85, 180),
-    bounds = L.latLngBounds(southWest, northEast);
+// Minimal Cesium globe (no imagery; default white/blue ellipsoid)
+var viewer = new Cesium.Viewer('map', {
+  animation: false,
+  timeline: false,
+  geocoder: false,
+  homeButton: false,
+  sceneModePicker: false,
+  baseLayerPicker: false,
+  navigationHelpButton: false,
+  infoBox: false,
+  selectionIndicator: false,
+  fullscreenButton: false,
+  imageryProvider: false, // no imagery => solid ellipsoid
+  terrainProvider: new Cesium.EllipsoidTerrainProvider()
+});
 
-var map = L.map('map', {
-  maxBounds: bounds,
-  maxBoundsViscosity: 1.0,
-  worldCopyJump: true
-}).setView([20, 0], 3);
+viewer.camera.setView({ destination: Cesium.Cartesian3.fromDegrees(0, 20, 2.0e7) });
 
-// Switch to Esri World Imagery (Satellite)
-L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-  maxZoom: 19,
-  attribution: '© Esri, Maxar, Earthstar Geographics, and the GIS User Community',
-  noWrap: false
-}).addTo(map);
+// Loader progress helpers
+function setBootProgress(pct, hint) {
+  try {
+    var wrap = document.getElementById('boot-loader');
+    if (!wrap) return;
+    var bar = wrap.querySelector('.bar');
+    if (bar) bar.style.width = Math.max(0, Math.min(100, pct)) + '%';
+    if (hint) {
+      var h = wrap.querySelector('.hint');
+      if (h) h.textContent = hint;
+    }
+  } catch(_) {}
+}
+function hideBootLoader() {
+  var wrap = document.getElementById('boot-loader');
+  if (wrap) wrap.style.display = 'none';
+}
 
-// Global variable to store current cities data
+// Minimal imagery chain with progress (OSM-first, no Ion token required)
+function addImageryChain() {
+  try { viewer.imageryLayers.removeAll(); } catch(_) {}
+  setBootProgress(10, 'Preparing base map');
+
+  function addOSMBase(hint) {
+    try {
+      var provider = new Cesium.UrlTemplateImageryProvider({
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        credit: '© OpenStreetMap contributors'
+      });
+      var layer = viewer.imageryLayers.addImageryProvider(provider);
+      setBootProgress(60, hint || 'Loading OSM tiles…');
+      return layer;
+    } catch (e) {
+      try {
+        var osm = Cesium.createOpenStreetMapImageryProvider({ url: 'https://tile.openstreetmap.org/' });
+        var layer2 = viewer.imageryLayers.addImageryProvider(osm);
+        setBootProgress(60, 'Loading OSM tiles…');
+        return layer2;
+      } catch (_) {
+        return null;
+      }
+    }
+  }
+
+  var layer = addOSMBase();
+
+  // Update loader based on tile progress
+  try {
+    var calmTimer;
+    var lastRem = null;
+    viewer.scene.globe.tileLoadProgressEvent.addEventListener(function(rem){
+      lastRem = rem;
+      if (rem === 0) {
+        setBootProgress(100, 'Done');
+        clearTimeout(calmTimer);
+        calmTimer = setTimeout(hideBootLoader, 300);
+      } else {
+        // Ramp progress between 20% and ~95% based on remaining tiles
+        var p = 20 + Math.max(0, Math.min(75, 75 - Math.max(0, rem - 4) * 5));
+        setBootProgress(p, 'Loading tiles…');
+      }
+    });
+    // Safety hide in case event doesn't fire (e.g., cached tiles or provider quirks)
+    setTimeout(function(){
+      if (document.getElementById('boot-loader')) {
+        if (lastRem === null || lastRem > 0) {
+          setBootProgress(95, 'Almost there…');
+        }
+        hideBootLoader();
+      }
+    }, 5000);
+  } catch(_) {
+    // If progress events unavailable, hide loader after a short delay
+    setTimeout(function(){ hideBootLoader(); }, 2500);
+  }
+}
+
+// Start with imagery chain to avoid pure blue globe
+addImageryChain();
+
+// Global variable to store current cities data and entities
 var currentCities = [];
 var isOpening = false;
+var cityEntities = [];
+
+// Utility: create a colored SVG pin as data URL
+function makePinDataUrl(colorHex) {
+  var fill = (colorHex || '#2563eb');
+  var svg = 
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="48" height="48">' +
+    '<defs><filter id="s" x="-50%" y="-50%" width="200%" height="200%">' +
+    '<feDropShadow dx="0" dy="1" stdDeviation="1" flood-color="rgba(0,0,0,0.35)"/></filter></defs>' +
+    '<path filter="url(#s)" d="M12 2C7.58 2 4 5.58 4 10c0 5.25 8 12 8 12s8-6.75 8-12c0-4.42-3.58-8-8-8z" fill="' + fill + '" stroke="white" stroke-width="1.2"/>' +
+    '<circle cx="12" cy="10.2" r="2.6" fill="white" opacity="0.9"/>' +
+    '</svg>';
+  return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+}
 
 function updateOverlayBounds() {
   var infoPanel = document.getElementById('info-panel');
@@ -25,7 +120,6 @@ function updateOverlayBounds() {
   if (!infoPanel || !overlay) return;
   if (infoPanel.classList.contains('hidden') || overlay.classList.contains('hidden')) return;
   var panelWidth = infoPanel.getBoundingClientRect().width;
-  // Avoid subpixel blur by rounding to integer px
   overlay.style.right = Math.round(panelWidth) + 'px';
 }
 
@@ -252,41 +346,79 @@ window.addEventListener('resize', updateOverlayBounds);
 
 // Function to load and display cities data
 function loadCitiesData(cities) {
-  // Clear existing markers
-  map.eachLayer(function(layer) {
-    if (layer instanceof L.Marker) {
-      map.removeLayer(layer);
-    }
-  });
-
   // Sort cities by development index (highest first)
   cities.sort(function(a, b) {
     var aFdi = parseFloat(a['weighted FDI']) || 0;
     var bFdi = parseFloat(b['weighted FDI']) || 0;
     return bFdi - aFdi;
   });
-  
+
   currentCities = cities;
-  
+
+  // Draw markers as pin-style billboards, and prepare for occlusion
+  var now = viewer.clock.currentTime;
   cities.forEach(function(city) {
-    // Color-code markers based on development level
     var fdiValue = parseFloat(city['weighted FDI']) || 0;
-    var markerClass;
-    
-    if (fdiValue > 50) {
-      markerClass = 'marker-strong'; // Established football hubs
-    } else if (fdiValue > 30) {
-      markerClass = 'marker-medium'; // Growing football markets
-    } else {
-      markerClass = 'marker-weak'; // Emerging football regions
+    function colorHexByFdi(v){
+      // Legend mapping: High (FDI > 50) = green, Moderate (FDI 30–50) = yellow, Low (FDI < 30) = gray
+      if (v > 50) return '#006400';      // dark green
+      if (v >= 30) return '#FFA500';     // orange/yellow
+      return '#D3D3D3';                   // light gray
     }
-    
-    // Add markers to map with custom styling
-    var marker = L.marker([city.lat, city.lng]).addTo(map);
-    marker.getElement().classList.add(markerClass);
-    marker.on('click', function() { showInfoPanel(city); });
+    var imgUrl = makePinDataUrl(colorHexByFdi(fdiValue));
+    var cart = Cesium.Cartesian3.fromDegrees(city.lng, city.lat);
+    var ent = viewer.entities.add({
+      position: cart,
+      name: city.name,
+      billboard: {
+        image: imgUrl,
+        verticalOrigin: Cesium.VerticalOrigin.BOTTOM,
+        scale: 1.0,
+        heightReference: Cesium.HeightReference.NONE,
+        pixelOffset: new Cesium.Cartesian2(0, 0)
+      }
+    });
+    ent.cityData = city;
+    ent._cart = cart; // cache for occlusion test
+    cityEntities.push(ent);
   });
+
+  // Click picking
+  var handler = viewer._cityClickHandler;
+  if (!handler) {
+    handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+    viewer._cityClickHandler = handler;
+  } else {
+    handler.removeInputAction(Cesium.ScreenSpaceEventType.LEFT_CLICK);
+  }
+  handler.setInputAction(function(click) {
+    var picked = viewer.scene.pick(click.position);
+    if (Cesium.defined(picked) && picked.id && picked.id.cityData) {
+      showInfoPanel(picked.id.cityData);
+    } else {
+      hideInfoPanel();
+    }
+  }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
 }
+
+// Hide pins that are behind the globe; show only when facing camera
+(function enableOcclusionHiding(){
+  var ellipsoid = viewer.scene.globe.ellipsoid;
+  var occluder;
+  viewer.scene.postRender.addEventListener(function(){
+    if (cityEntities.length === 0) return;
+    var camPos = viewer.scene.camera.positionWC;
+    occluder = occluder || new Cesium.EllipsoidalOccluder(ellipsoid, camPos);
+    occluder.cameraPosition = camPos;
+    for (var i = 0; i < cityEntities.length; i++) {
+      var ent = cityEntities[i];
+      if (!ent || !ent.billboard) continue;
+      var pos = ent._cart || ent.position.getValue(viewer.clock.currentTime);
+      var visible = occluder.isPointVisible(pos);
+      ent.billboard.show = !!visible;
+    }
+  });
+})();
 
 // Function to handle Excel file upload
 function handleExcelUpload(event) {
@@ -432,13 +564,8 @@ function initializeMap() {
   }
 }
 
-// Wait for all scripts to load
 if (document.readyState === 'loading') {
   document.addEventListener('DOMContentLoaded', initializeMap);
 } else {
   initializeMap();
 }
-
-map.on('click', function() {
-  hideInfoPanel();
-}); 
